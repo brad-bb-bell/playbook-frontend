@@ -111,9 +111,9 @@
           </DropdownMenuContent> </DropdownMenu
         >&nbsp;&nbsp;Bets
       </h2>
-      <div class="mx-auto flex w-4/5 max-w-[800px]">
+      <div class="mx-auto flex w-full max-w-[800px] px-14 sm:w-4/5 sm:px-0">
         <Carousel class="w-full" :opts="{ align: 'start', loop: 'true' }">
-          <CarouselContent class="w-[300px]">
+          <CarouselContent class="w-full max-w-[300px]">
             <CarouselItem v-if="cardCarousel.length === 0" class="mx-1 h-[250px] text-center">
               <Card class="flex h-[250px] flex-col items-center justify-center">
                 <CardContent>
