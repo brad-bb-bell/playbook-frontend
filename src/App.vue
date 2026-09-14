@@ -240,14 +240,19 @@
           isMultiLegType(editBet.betType) ? `Team ${index + 1}:` : 'Team:'
         }}</label>
         <div class="flex items-center gap-1">
+          <TeamCombobox
+            v-if="editBet.sport === 'NFL' && editBet.betType !== 'future'"
+            :id="`edit-team-${index}`"
+            class="w-2/3"
+            required
+            v-model="leg.team"
+          />
           <Input
+            v-else
             :id="`edit-team-${index}`"
             type="text"
             class="w-2/3"
             required
-            :list="
-              editBet.sport === 'NFL' && editBet.betType !== 'future' ? 'nfl-teams' : undefined
-            "
             v-model="leg.team"
           />
           <button
@@ -263,11 +268,17 @@
 
         <template v-if="editBet.betType !== 'future'">
           <label :for="`edit-opponent-${index}`" class="text-left">Opponent:</label>
+          <TeamCombobox
+            v-if="editBet.sport === 'NFL'"
+            :id="`edit-opponent-${index}`"
+            class="w-2/3"
+            v-model="leg.opponent"
+          />
           <Input
+            v-else
             :id="`edit-opponent-${index}`"
             type="text"
             class="w-2/3"
-            :list="editBet.sport === 'NFL' ? 'nfl-teams' : undefined"
             v-model="leg.opponent"
           />
         </template>
@@ -435,16 +446,19 @@
           isMultiLegType(modalSelectedBetTypeValue) ? `Team ${index + 1}:` : 'Team:'
         }}</label>
         <div class="flex items-center gap-1">
+          <TeamCombobox
+            v-if="newBet.sport === 'NFL' && modalSelectedBetTypeValue !== 'future'"
+            :id="`new-team-${index}`"
+            class="w-2/3"
+            required
+            v-model="leg.team"
+          />
           <Input
+            v-else
             :id="`new-team-${index}`"
             type="text"
             class="w-2/3"
             required
-            :list="
-              newBet.sport === 'NFL' && modalSelectedBetTypeValue !== 'future'
-                ? 'nfl-teams'
-                : undefined
-            "
             v-model="leg.team"
           />
           <button
@@ -460,11 +474,17 @@
 
         <template v-if="modalSelectedBetTypeValue !== 'future'">
           <label :for="`new-opponent-${index}`" class="text-left">Opponent:</label>
+          <TeamCombobox
+            v-if="newBet.sport === 'NFL'"
+            :id="`new-opponent-${index}`"
+            class="w-2/3"
+            v-model="leg.opponent"
+          />
           <Input
+            v-else
             :id="`new-opponent-${index}`"
             type="text"
             class="w-2/3"
-            :list="newBet.sport === 'NFL' ? 'nfl-teams' : undefined"
             v-model="leg.opponent"
           />
         </template>
@@ -538,19 +558,15 @@
       </div>
     </template>
   </BetModal>
-
-  <!-- Shared team typeahead for the bet form inputs -->
-  <datalist id="nfl-teams">
-    <option v-for="(name, abbr) in nflTeams" :key="abbr" :value="abbr">{{ name }}</option>
-  </datalist>
 </template>
 <script>
 import axios from 'axios'
 
-import { NFL_TEAMS, normalizeNflTeam } from '@/lib/teams'
+import { normalizeNflTeam } from '@/lib/teams'
 import downscaleImage from '@/lib/image'
 import { currentNflWeek } from '@/lib/nflWeeks'
 import BetModal from '@/components/BetModal.vue'
+import TeamCombobox from '@/components/TeamCombobox.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -605,6 +621,7 @@ const normalizeLine = (line) => (isMoneylineLine(line) ? 'ML' : String(line ?? '
 export default {
   components: {
     BetModal,
+    TeamCombobox,
     Button,
     Card,
     CardContent,
@@ -656,7 +673,6 @@ export default {
       resultFilterOptions: ['Pending', 'Win', 'Loss', 'Push', 'All'],
       resultFormOptions: ['Pending', 'Win', 'Loss', 'Push'],
       selectedBetResult: 'Pending',
-      nflTeams: NFL_TEAMS,
       newBet: {
         sport: '',
         season: '',
