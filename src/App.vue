@@ -167,14 +167,15 @@
       </div>
     </section>
 
-    <!-- Stats by Bet Type -->
+    <!-- Stats by Bet Type: selected season, then all seasons combined -->
     <section
-      v-if="statsByType.length"
+      v-for="row in statsByTypeRows"
+      :key="row.title"
       class="py-4 text-center font-anek-devanagari text-xl text-white"
     >
-      <h2 class="text-center font-anek-devanagari text-2xl text-white">By Bet Type</h2>
+      <h2 class="text-center font-anek-devanagari text-2xl text-white">{{ row.title }}</h2>
       <div class="mx-auto mt-4 grid w-4/5 max-w-[800px] grid-cols-2 gap-4 md:grid-cols-3">
-        <Card v-for="stats in statsByType" :key="stats.betType">
+        <Card v-for="stats in row.stats" :key="stats.betType">
           <CardHeader>
             <CardTitle>{{ stats.label }}</CardTitle>
             <hr class="mx-auto mt-auto w-3/4 border-gray-300" />
@@ -672,6 +673,7 @@ export default {
       showNewBetModal: false,
       showEditBetModal: false,
       statsByType: [],
+      allTimeStatsByType: [],
       isParsingTicket: false,
       isDraggingTicket: false,
       parseError: '',
@@ -754,6 +756,12 @@ export default {
     }
   },
   computed: {
+    statsByTypeRows() {
+      return [
+        { title: `${this.selectedSeason} By Bet Type`, stats: this.statsByType },
+        { title: 'All Time By Bet Type', stats: this.allTimeStatsByType },
+      ].filter((row) => row.stats.length)
+    },
     pendingBets() {
       return this.allBets.filter((bet) => bet.result === 'pending')
     },
@@ -981,6 +989,8 @@ export default {
       let filteredBets = this.allBets
       // Filter by sport
       filteredBets = filteredBets.filter((bet) => bet.sport === this.selectedSport)
+      // All-time by-type stats span every season of the selected sport
+      this.allTimeStatsByType = this.calculateStatsByType(filteredBets)
       // Filter by season
       filteredBets = filteredBets.filter((bet) => bet.season === Number(this.selectedSeason))
       // By-type stats ignore the result filter — records need every result
