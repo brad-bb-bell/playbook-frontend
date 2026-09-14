@@ -58,7 +58,7 @@
 
         <Card class="w-[222px]">
           <CardHeader>
-            <CardTitle>Pending Bets</CardTitle>
+            <CardTitle>{{ pendingBets.length }} Pending Bets</CardTitle>
             <hr class="mx-auto mt-auto w-3/4 border-gray-300" />
           </CardHeader>
           <CardContent>
@@ -754,15 +754,14 @@ export default {
     }
   },
   computed: {
+    pendingBets() {
+      return this.allBets.filter((bet) => bet.result === 'pending')
+    },
     totalAtRisk() {
-      return this.allBets
-        .filter((bet) => bet.result === 'pending')
-        .reduce((sum, bet) => sum + bet.betAmount, 0)
+      return this.pendingBets.reduce((sum, bet) => sum + bet.betAmount, 0)
     },
     totalPotentialWinnings() {
-      return this.allBets
-        .filter((bet) => bet.result === 'pending')
-        .reduce((sum, bet) => sum + bet.betPayout, 0)
+      return this.pendingBets.reduce((sum, bet) => sum + bet.betPayout, 0)
     },
   },
   methods: {
