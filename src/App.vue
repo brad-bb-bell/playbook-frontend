@@ -124,7 +124,7 @@
             <CarouselItem
               v-for="bet in cardCarousel"
               :key="bet._id"
-              class="mx-1 h-[250px] text-center"
+              class="mx-1 h-[250px] cursor-pointer text-center"
               @click="openEditBetModal(bet)"
             >
               <Card class="flex h-[250px] flex-col justify-between">
