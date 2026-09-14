@@ -58,7 +58,7 @@
 
         <Card class="w-[222px]">
           <CardHeader>
-            <CardTitle>{{ pendingBets.length }} Pending Bets</CardTitle>
+            <CardTitle>{{ pendingBets.length }} Pending {{ pendingBets.length === 1 ? "Bet" : "Bets" }}</CardTitle>
             <hr class="mx-auto mt-auto w-3/4 border-gray-300" />
           </CardHeader>
           <CardContent>
