@@ -190,398 +190,353 @@
   </main>
 
   <!-- Edit Bet Modal -->
-  <transition name="fade">
-    <div v-if="showEditBetModal" class="fixed inset-0 z-50 flex items-center justify-center">
-      <button
-        class="absolute inset-0 h-full w-full bg-black bg-opacity-90 p-0 focus:outline-none"
-        @click="closeEditBetModal"
-        aria-label="Close modal"
-      >
-        <div class="h-full w-full"></div>
-      </button>
-      <Card class="z-10 w-96">
-        <form @submit.prevent="handleEditSubmit">
-          <CardHeader>
-            <CardTitle class="text-center">Modify Bet</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div class="mb-2 text-center">
-              <DropdownMenu>
-                <DropdownMenuTrigger class="text-xl">{{ editBet.sport }}</DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  <DropdownMenuItem
-                    v-for="sport in modalSportOptions"
-                    :key="sport"
-                    @click="this.editBet.sport = sport"
-                    >{{ sport }}</DropdownMenuItem
-                  >
-                </DropdownMenuContent>
-              </DropdownMenu>
-              &nbsp;
-              <DropdownMenu>
-                <DropdownMenuTrigger class="text-xl">{{ editBet.season }}</DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  <DropdownMenuItem
-                    v-for="season in modalSeasonOptions"
-                    :key="season"
-                    @click="this.editBet.season = season"
-                    >{{ season }}</DropdownMenuItem
-                  >
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <br />
-              <DropdownMenu>
-                <DropdownMenuTrigger>{{ getBetTypeLabel(editBet.betType) }}</DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  <DropdownMenuItem
-                    v-for="(label, key) in betTypeLabels"
-                    :key="key"
-                    @click="handleEditBetTypeClick(key)"
-                    >{{ label }}</DropdownMenuItem
-                  >
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-            <div class="grid max-w-md grid-cols-[auto,1fr] items-center gap-x-4 gap-y-2">
-              <template v-if="editBet.betType !== 'future'">
-                <label for="week" class="text-left">Week:</label>
-                <Input id="week" type="number" class="w-2/3" required v-model="editBet.week" />
-              </template>
-
-              <template v-for="(leg, index) in editBet.legs" :key="index">
-                <label :for="`edit-team-${index}`" class="text-left">{{
-                  isMultiLegType(editBet.betType) ? `Team ${index + 1}:` : 'Team:'
-                }}</label>
-                <div class="flex items-center gap-1">
-                  <Input
-                    :id="`edit-team-${index}`"
-                    type="text"
-                    class="w-2/3"
-                    required
-                    :list="
-                      editBet.sport === 'NFL' && editBet.betType !== 'future'
-                        ? 'nfl-teams'
-                        : undefined
-                    "
-                    v-model="leg.team"
-                  />
-                  <button
-                    v-if="editBet.betType === 'parlay' && editBet.legs.length > 2"
-                    type="button"
-                    aria-label="Remove leg"
-                    class="px-1 text-gray-400 hover:text-red-500"
-                    @click="removeParlayLeg(editBet, index)"
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                <template v-if="editBet.betType !== 'future'">
-                  <label :for="`edit-opponent-${index}`" class="text-left">Opponent:</label>
-                  <Input
-                    :id="`edit-opponent-${index}`"
-                    type="text"
-                    class="w-2/3"
-                    :list="editBet.sport === 'NFL' ? 'nfl-teams' : undefined"
-                    v-model="leg.opponent"
-                  />
-                </template>
-
-                <template v-if="editBet.betType !== 'moneyline' && editBet.betType !== 'future'">
-                  <label :for="`edit-line-${index}`" class="text-left">Line:</label>
-                  <Input
-                    :id="`edit-line-${index}`"
-                    type="text"
-                    class="w-2/3"
-                    :required="editBet.betType !== 'parlay'"
-                    v-model="leg.line"
-                  />
-                </template>
-              </template>
-
-              <template v-if="editBet.betType === 'parlay'">
-                <span></span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  class="w-2/3"
-                  @click="addParlayLeg(editBet)"
-                  >+ Add Leg</Button
-                >
-              </template>
-
-              <label for="betAmount" class="text-left">Bet Amount:</label>
-              <Input
-                id="betAmount"
-                type="number"
-                step="1"
-                class="w-2/3"
-                required
-                v-model="editBet.betAmount"
-              />
-
-              <label for="odds" class="text-left">Odds:</label>
-              <Input id="odds" type="text" class="w-2/3" required v-model="editBet.odds" />
-
-              <label for="payout" class="text-left">Payout:</label>
-              <Input
-                id="payout"
-                type="number"
-                step="1"
-                class="w-2/3"
-                required
-                v-model="editBet.betPayout"
-              />
-
-              <label for="note" class="text-left">Notes:</label>
-              <Textarea id="note" class="w-full" v-model="editBet.notes" />
-            </div>
-
-            <div class="mt-2 text-center">
-              <DropdownMenu>
-                <DropdownMenuTrigger>{{ editBet.result }}</DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  <DropdownMenuItem
-                    v-for="result in resultFormOptions"
-                    :key="result"
-                    @click="this.editBet.result = result.toLowerCase()"
-                    >{{ result }}</DropdownMenuItem
-                  >
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-            <p v-if="editBetError" class="mt-2 text-center text-sm text-red-500">
-              {{ editBetError }}
-            </p>
-          </CardContent>
-          <CardFooter class="grid grid-cols-3 gap-2">
-            <Button
-              type="button"
-              variant="destructive"
-              @click="deleteBet(editBet._id)"
-              class="w-full"
-              >Delete</Button
-            >
-            <Button type="button" variant="secondary" @click="closeEditBetModal" class="w-full"
-              >Cancel</Button
-            >
-            <Button type="submit" variant="default" class="w-full">Save</Button>
-          </CardFooter>
-        </form>
-      </Card>
+  <BetModal v-model:open="showEditBetModal" title="Modify Bet" @submit="handleEditSubmit">
+    <div class="mb-2 text-center">
+      <DropdownMenu>
+        <DropdownMenuTrigger class="text-xl">{{ editBet.sport }}</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem
+            v-for="sport in modalSportOptions"
+            :key="sport"
+            @click="this.editBet.sport = sport"
+            >{{ sport }}</DropdownMenuItem
+          >
+        </DropdownMenuContent>
+      </DropdownMenu>
+      &nbsp;
+      <DropdownMenu>
+        <DropdownMenuTrigger class="text-xl">{{ editBet.season }}</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem
+            v-for="season in modalSeasonOptions"
+            :key="season"
+            @click="this.editBet.season = season"
+            >{{ season }}</DropdownMenuItem
+          >
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <br />
+      <DropdownMenu>
+        <DropdownMenuTrigger>{{ getBetTypeLabel(editBet.betType) }}</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem
+            v-for="(label, key) in betTypeLabels"
+            :key="key"
+            @click="handleEditBetTypeClick(key)"
+            >{{ label }}</DropdownMenuItem
+          >
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
-  </transition>
+    <div class="grid max-w-md grid-cols-[auto,1fr] items-center gap-x-4 gap-y-2">
+      <template v-if="editBet.betType !== 'future'">
+        <label for="week" class="text-left">Week:</label>
+        <Input id="week" type="number" class="w-2/3" required v-model="editBet.week" />
+      </template>
+
+      <template v-for="(leg, index) in editBet.legs" :key="index">
+        <label :for="`edit-team-${index}`" class="text-left">{{
+          isMultiLegType(editBet.betType) ? `Team ${index + 1}:` : 'Team:'
+        }}</label>
+        <div class="flex items-center gap-1">
+          <Input
+            :id="`edit-team-${index}`"
+            type="text"
+            class="w-2/3"
+            required
+            :list="
+              editBet.sport === 'NFL' && editBet.betType !== 'future' ? 'nfl-teams' : undefined
+            "
+            v-model="leg.team"
+          />
+          <button
+            v-if="editBet.betType === 'parlay' && editBet.legs.length > 2"
+            type="button"
+            aria-label="Remove leg"
+            class="px-1 text-gray-400 hover:text-red-500"
+            @click="removeParlayLeg(editBet, index)"
+          >
+            ✕
+          </button>
+        </div>
+
+        <template v-if="editBet.betType !== 'future'">
+          <label :for="`edit-opponent-${index}`" class="text-left">Opponent:</label>
+          <Input
+            :id="`edit-opponent-${index}`"
+            type="text"
+            class="w-2/3"
+            :list="editBet.sport === 'NFL' ? 'nfl-teams' : undefined"
+            v-model="leg.opponent"
+          />
+        </template>
+
+        <template v-if="editBet.betType !== 'moneyline' && editBet.betType !== 'future'">
+          <label :for="`edit-line-${index}`" class="text-left">Line:</label>
+          <Input
+            :id="`edit-line-${index}`"
+            type="text"
+            class="w-2/3"
+            :required="editBet.betType !== 'parlay'"
+            v-model="leg.line"
+          />
+        </template>
+      </template>
+
+      <template v-if="editBet.betType === 'parlay'">
+        <span></span>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          class="w-2/3"
+          @click="addParlayLeg(editBet)"
+          >+ Add Leg</Button
+        >
+      </template>
+
+      <label for="betAmount" class="text-left">Bet Amount:</label>
+      <Input
+        id="betAmount"
+        type="number"
+        step="1"
+        class="w-2/3"
+        required
+        v-model="editBet.betAmount"
+      />
+
+      <label for="odds" class="text-left">Odds:</label>
+      <Input id="odds" type="text" class="w-2/3" required v-model="editBet.odds" />
+
+      <label for="payout" class="text-left">Payout:</label>
+      <Input
+        id="payout"
+        type="number"
+        step="1"
+        class="w-2/3"
+        required
+        v-model="editBet.betPayout"
+      />
+
+      <label for="note" class="text-left">Notes:</label>
+      <Textarea id="note" class="w-full" v-model="editBet.notes" />
+    </div>
+
+    <div class="mt-2 text-center">
+      <DropdownMenu>
+        <DropdownMenuTrigger>{{ editBet.result }}</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem
+            v-for="result in resultFormOptions"
+            :key="result"
+            @click="this.editBet.result = result.toLowerCase()"
+            >{{ result }}</DropdownMenuItem
+          >
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+    <p v-if="editBetError" class="mt-2 text-center text-sm text-red-500">
+      {{ editBetError }}
+    </p>
+    <template #footer>
+      <div class="grid w-full grid-cols-3 gap-2">
+        <Button type="button" variant="destructive" class="w-full" @click="deleteBet(editBet._id)"
+          >Delete</Button
+        >
+        <Button type="button" variant="secondary" class="w-full" @click="closeEditBetModal"
+          >Cancel</Button
+        >
+        <Button type="submit" variant="default" class="w-full">Save</Button>
+      </div>
+    </template>
+  </BetModal>
 
   <!-- New Bet Modal -->
-  <transition name="fade">
-    <div
-      v-if="showNewBetModal"
-      class="fixed inset-0 z-50 flex items-center justify-center"
-      @dragover.prevent
-      @drop.prevent
-    >
-      <button
-        class="absolute inset-0 h-full w-full bg-black bg-opacity-90 p-0 focus:outline-none"
-        @click="closeNewBetModal"
-        aria-label="Close modal"
-      >
-        <div class="h-full w-full"></div>
-      </button>
-      <Card class="z-10 w-96">
-        <form @submit.prevent="handleSubmit">
-          <CardHeader>
-            <CardTitle class="text-center">Enter New Bet</CardTitle>
-            <div class="text-center">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                class="px-4 outline-dashed outline-1 outline-offset-[-4px] outline-zinc-500/70"
-                :class="{ 'ring-2 ring-primary ring-offset-2': isDraggingTicket }"
-                :disabled="isParsingTicket"
-                @click="$refs.ticketInput.click()"
-                @dragenter.prevent="isDraggingTicket = true"
-                @dragover.prevent="isDraggingTicket = true"
-                @dragleave.prevent="isDraggingTicket = false"
-                @drop.prevent="handleTicketDrop"
-                >{{ isParsingTicket ? 'Reading ticket…' : 'Upload Ticket' }}</Button
-              >
-              <input
-                ref="ticketInput"
-                type="file"
-                accept="image/*"
-                class="hidden"
-                aria-label="Upload ticket screenshot"
-                @change="handleTicketUpload"
-              />
-              <p v-if="parseError" class="mt-1 text-sm text-red-500">{{ parseError }}</p>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div class="mb-2 text-center">
-              <DropdownMenu>
-                <DropdownMenuTrigger class="text-xl">{{ modalSelectedSport }}</DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  <DropdownMenuItem
-                    v-for="sport in modalSportOptions"
-                    :key="sport"
-                    @click="handleModalSportClick(sport)"
-                    >{{ sport }}</DropdownMenuItem
-                  >
-                </DropdownMenuContent>
-              </DropdownMenu>
-              &nbsp;
-              <DropdownMenu>
-                <DropdownMenuTrigger class="text-xl">{{ modalSelectedSeason }}</DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  <DropdownMenuItem
-                    v-for="season in modalSeasonOptions"
-                    :key="season"
-                    @click="handleModalSeasonClick(season)"
-                    >{{ season }}</DropdownMenuItem
-                  >
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <br />
-              <DropdownMenu>
-                <DropdownMenuTrigger>{{ modalSelectedBetType }}</DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  <DropdownMenuItem
-                    v-for="betType in betTypeLabels"
-                    :key="betType"
-                    @click="handleModalBetTypeClick(betType)"
-                    >{{ betType }}</DropdownMenuItem
-                  >
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-            <div class="grid max-w-md grid-cols-[auto,1fr] items-center gap-x-4 gap-y-2">
-              <template v-if="modalSelectedBetTypeValue !== 'future'">
-                <label for="week" class="text-left">Week:</label>
-                <Input id="week" type="number" class="w-2/3" required v-model="newBet.week" />
-              </template>
-
-              <template v-for="(leg, index) in newBet.legs" :key="index">
-                <label :for="`new-team-${index}`" class="text-left">{{
-                  isMultiLegType(modalSelectedBetTypeValue) ? `Team ${index + 1}:` : 'Team:'
-                }}</label>
-                <div class="flex items-center gap-1">
-                  <Input
-                    :id="`new-team-${index}`"
-                    type="text"
-                    class="w-2/3"
-                    required
-                    :list="
-                      newBet.sport === 'NFL' && modalSelectedBetTypeValue !== 'future'
-                        ? 'nfl-teams'
-                        : undefined
-                    "
-                    v-model="leg.team"
-                  />
-                  <button
-                    v-if="modalSelectedBetTypeValue === 'parlay' && newBet.legs.length > 2"
-                    type="button"
-                    aria-label="Remove leg"
-                    class="px-1 text-gray-400 hover:text-red-500"
-                    @click="removeParlayLeg(newBet, index)"
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                <template v-if="modalSelectedBetTypeValue !== 'future'">
-                  <label :for="`new-opponent-${index}`" class="text-left">Opponent:</label>
-                  <Input
-                    :id="`new-opponent-${index}`"
-                    type="text"
-                    class="w-2/3"
-                    :list="newBet.sport === 'NFL' ? 'nfl-teams' : undefined"
-                    v-model="leg.opponent"
-                  />
-                </template>
-
-                <template
-                  v-if="
-                    modalSelectedBetTypeValue !== 'moneyline' &&
-                    modalSelectedBetTypeValue !== 'future'
-                  "
-                >
-                  <label :for="`new-line-${index}`" class="text-left">Line:</label>
-                  <Input
-                    :id="`new-line-${index}`"
-                    type="text"
-                    class="w-2/3"
-                    :required="modalSelectedBetTypeValue !== 'parlay'"
-                    v-model="leg.line"
-                  />
-                </template>
-              </template>
-
-              <template v-if="modalSelectedBetTypeValue === 'parlay'">
-                <span></span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  class="w-2/3"
-                  @click="addParlayLeg(newBet)"
-                  >+ Add Leg</Button
-                >
-              </template>
-
-              <label for="betAmount" class="text-left">Bet Amount:</label>
-              <Input
-                id="betAmount"
-                type="number"
-                step="1"
-                class="w-2/3"
-                required
-                v-model="newBet.betAmount"
-              />
-
-              <label for="odds" class="text-left">Odds:</label>
-              <Input id="odds" type="text" class="w-2/3" required v-model="newBet.odds" />
-
-              <label for="payout" class="text-left">Payout:</label>
-              <Input
-                id="payout"
-                type="number"
-                step="1"
-                class="w-2/3"
-                required
-                v-model="newBet.betPayout"
-              />
-
-              <label for="note" class="text-left">Notes:</label>
-              <Textarea id="note" class="w-full" v-model="newBet.notes" />
-            </div>
-
-            <div class="mt-2 text-center">
-              <DropdownMenu>
-                <DropdownMenuTrigger>{{ modalSelectedResult }}</DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  <DropdownMenuItem
-                    v-for="result in resultFormOptions"
-                    :key="result"
-                    @click="handleModalResultClick(result)"
-                    >{{ result }}</DropdownMenuItem
-                  >
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-            <p v-if="newBetError" class="mt-2 text-center text-sm text-red-500">
-              {{ newBetError }}
-            </p>
-          </CardContent>
-          <CardFooter class="flex justify-end">
-            <Button type="button" variant="secondary" @click="closeNewBetModal">Cancel</Button>
-            <Button type="submit" class="ml-2" variant="default">Save Bet</Button>
-          </CardFooter>
-        </form>
-      </Card>
+  <BetModal
+    v-model:open="showNewBetModal"
+    title="Enter New Bet"
+    @submit="handleSubmit"
+    @dragover.prevent
+    @drop.prevent
+  >
+    <template #header>
+      <div class="text-center">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          class="px-4 outline-dashed outline-1 outline-offset-[-4px] outline-zinc-500/70"
+          :class="{ 'ring-2 ring-primary ring-offset-2': isDraggingTicket }"
+          :disabled="isParsingTicket"
+          @click="$refs.ticketInput.click()"
+          @dragenter.prevent="isDraggingTicket = true"
+          @dragover.prevent="isDraggingTicket = true"
+          @dragleave.prevent="isDraggingTicket = false"
+          @drop.prevent="handleTicketDrop"
+          >{{ isParsingTicket ? 'Reading ticket…' : 'Upload Ticket' }}</Button
+        >
+        <input
+          ref="ticketInput"
+          type="file"
+          accept="image/*"
+          class="hidden"
+          aria-label="Upload ticket screenshot"
+          @change="handleTicketUpload"
+        />
+        <p v-if="parseError" class="mt-1 text-sm text-red-500">{{ parseError }}</p>
+      </div>
+    </template>
+    <div class="mb-2 text-center">
+      <DropdownMenu>
+        <DropdownMenuTrigger class="text-xl">{{ modalSelectedSport }}</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem
+            v-for="sport in modalSportOptions"
+            :key="sport"
+            @click="handleModalSportClick(sport)"
+            >{{ sport }}</DropdownMenuItem
+          >
+        </DropdownMenuContent>
+      </DropdownMenu>
+      &nbsp;
+      <DropdownMenu>
+        <DropdownMenuTrigger class="text-xl">{{ modalSelectedSeason }}</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem
+            v-for="season in modalSeasonOptions"
+            :key="season"
+            @click="handleModalSeasonClick(season)"
+            >{{ season }}</DropdownMenuItem
+          >
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <br />
+      <DropdownMenu>
+        <DropdownMenuTrigger>{{ modalSelectedBetType }}</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem
+            v-for="betType in betTypeLabels"
+            :key="betType"
+            @click="handleModalBetTypeClick(betType)"
+            >{{ betType }}</DropdownMenuItem
+          >
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
-  </transition>
+    <div class="grid max-w-md grid-cols-[auto,1fr] items-center gap-x-4 gap-y-2">
+      <template v-if="modalSelectedBetTypeValue !== 'future'">
+        <label for="week" class="text-left">Week:</label>
+        <Input id="week" type="number" class="w-2/3" required v-model="newBet.week" />
+      </template>
+
+      <template v-for="(leg, index) in newBet.legs" :key="index">
+        <label :for="`new-team-${index}`" class="text-left">{{
+          isMultiLegType(modalSelectedBetTypeValue) ? `Team ${index + 1}:` : 'Team:'
+        }}</label>
+        <div class="flex items-center gap-1">
+          <Input
+            :id="`new-team-${index}`"
+            type="text"
+            class="w-2/3"
+            required
+            :list="
+              newBet.sport === 'NFL' && modalSelectedBetTypeValue !== 'future'
+                ? 'nfl-teams'
+                : undefined
+            "
+            v-model="leg.team"
+          />
+          <button
+            v-if="modalSelectedBetTypeValue === 'parlay' && newBet.legs.length > 2"
+            type="button"
+            aria-label="Remove leg"
+            class="px-1 text-gray-400 hover:text-red-500"
+            @click="removeParlayLeg(newBet, index)"
+          >
+            ✕
+          </button>
+        </div>
+
+        <template v-if="modalSelectedBetTypeValue !== 'future'">
+          <label :for="`new-opponent-${index}`" class="text-left">Opponent:</label>
+          <Input
+            :id="`new-opponent-${index}`"
+            type="text"
+            class="w-2/3"
+            :list="newBet.sport === 'NFL' ? 'nfl-teams' : undefined"
+            v-model="leg.opponent"
+          />
+        </template>
+
+        <template
+          v-if="modalSelectedBetTypeValue !== 'moneyline' && modalSelectedBetTypeValue !== 'future'"
+        >
+          <label :for="`new-line-${index}`" class="text-left">Line:</label>
+          <Input
+            :id="`new-line-${index}`"
+            type="text"
+            class="w-2/3"
+            :required="modalSelectedBetTypeValue !== 'parlay'"
+            v-model="leg.line"
+          />
+        </template>
+      </template>
+
+      <template v-if="modalSelectedBetTypeValue === 'parlay'">
+        <span></span>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          class="w-2/3"
+          @click="addParlayLeg(newBet)"
+          >+ Add Leg</Button
+        >
+      </template>
+
+      <label for="betAmount" class="text-left">Bet Amount:</label>
+      <Input
+        id="betAmount"
+        type="number"
+        step="1"
+        class="w-2/3"
+        required
+        v-model="newBet.betAmount"
+      />
+
+      <label for="odds" class="text-left">Odds:</label>
+      <Input id="odds" type="text" class="w-2/3" required v-model="newBet.odds" />
+
+      <label for="payout" class="text-left">Payout:</label>
+      <Input id="payout" type="number" step="1" class="w-2/3" required v-model="newBet.betPayout" />
+
+      <label for="note" class="text-left">Notes:</label>
+      <Textarea id="note" class="w-full" v-model="newBet.notes" />
+    </div>
+
+    <div class="mt-2 text-center">
+      <DropdownMenu>
+        <DropdownMenuTrigger>{{ modalSelectedResult }}</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem
+            v-for="result in resultFormOptions"
+            :key="result"
+            @click="handleModalResultClick(result)"
+            >{{ result }}</DropdownMenuItem
+          >
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+    <p v-if="newBetError" class="mt-2 text-center text-sm text-red-500">
+      {{ newBetError }}
+    </p>
+    <template #footer>
+      <div class="flex w-full justify-end">
+        <Button type="button" variant="secondary" @click="closeNewBetModal">Cancel</Button>
+        <Button type="submit" class="ml-2" variant="default">Save Bet</Button>
+      </div>
+    </template>
+  </BetModal>
 
   <!-- Shared team typeahead for the bet form inputs -->
   <datalist id="nfl-teams">
@@ -594,6 +549,7 @@ import axios from 'axios'
 import { NFL_TEAMS, normalizeNflTeam } from '@/lib/teams'
 import downscaleImage from '@/lib/image'
 import { currentNflWeek } from '@/lib/nflWeeks'
+import BetModal from '@/components/BetModal.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -647,6 +603,7 @@ const normalizeLine = (line) => (isMoneylineLine(line) ? 'ML' : String(line ?? '
 
 export default {
   components: {
+    BetModal,
     Button,
     Card,
     CardContent,
@@ -1009,11 +966,9 @@ export default {
       this.showNewBetModal = true
       this.newBetError = ''
       this.parseError = ''
-      document.body.style.overflow = 'hidden' // Prevent scrolling
     },
     closeNewBetModal() {
       this.showNewBetModal = false
-      document.body.style.overflow = '' // Re-enable scrolling
     },
     handleSportClick(sport) {
       this.selectedSport = sport
