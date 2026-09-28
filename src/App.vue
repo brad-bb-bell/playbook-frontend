@@ -1147,7 +1147,6 @@ export default {
 
       // Create an array of weeks including week 0
       const weeks = Array.from({ length: maxWeek + 1 }, (_, i) => i)
-      let cumulativeWinnings = 0
 
       const weeklyData = weeks.map((week) => ({
         week,
@@ -1155,7 +1154,6 @@ export default {
         losses: 0,
         pushes: 0,
         weekWinnings: 0,
-        totalWinnings: 0,
       }))
 
       bets.forEach((bet) => {
@@ -1163,25 +1161,28 @@ export default {
         if (bet.result === 'win') {
           weeklyData[weekIndex].wins += 1
           weeklyData[weekIndex].weekWinnings += bet.betPayout
-          cumulativeWinnings += bet.betPayout
         } else if (bet.result === 'loss') {
           weeklyData[weekIndex].losses += 1
           weeklyData[weekIndex].weekWinnings -= bet.betAmount
-          cumulativeWinnings -= bet.betAmount
         } else if (bet.result === 'push') {
           weeklyData[weekIndex].pushes += 1
         }
-        weeklyData[weekIndex].totalWinnings = cumulativeWinnings
       })
 
-      this.chartSeries[0].data = weeklyData.map((item) => ({
-        x: `Week ${item.week}`,
-        y: item.totalWinnings,
-        weekNumber: item.week,
-        weekRecord: `${item.wins}-${item.losses}-${item.pushes}`,
-        weekWinnings: item.weekWinnings,
-        totalWinnings: item.totalWinnings,
-      }))
+      // Running total in week order, not bet order — a bet entered late for
+      // an earlier week has to shift every later week's total too
+      let cumulativeWinnings = 0
+      this.chartSeries[0].data = weeklyData.map((item) => {
+        cumulativeWinnings += item.weekWinnings
+        return {
+          x: `Week ${item.week}`,
+          y: cumulativeWinnings,
+          weekNumber: item.week,
+          weekRecord: `${item.wins}-${item.losses}-${item.pushes}`,
+          weekWinnings: item.weekWinnings,
+          totalWinnings: cumulativeWinnings,
+        }
+      })
 
       // Update chart options to show all weeks including week 0
       this.chartOptions.xaxis.categories = weeks.map((week) => `Week ${week}`)
