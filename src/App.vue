@@ -565,6 +565,7 @@ import axios from 'axios'
 import { normalizeNflTeam } from '@/lib/teams'
 import downscaleImage from '@/lib/image'
 import { currentNflWeek } from '@/lib/nflWeeks'
+import normalizeOdds from '@/lib/odds'
 import BetModal from '@/components/BetModal.vue'
 import TeamCombobox from '@/components/TeamCombobox.vue'
 import { Button } from '@/components/ui/button'
@@ -859,6 +860,7 @@ export default {
         return abbr || raw
       })
       betToSubmit.line = legs.map((leg) => String(leg.line ?? '').trim())
+      betToSubmit.odds = normalizeOdds(betToSubmit.odds)
 
       if (invalid.length) {
         throw new Error(`Not an NFL team: ${invalid.join(', ')}`)
@@ -1094,7 +1096,7 @@ export default {
         this.newBet.legs = this.resizeLegs(parsedLegs, this.modalSelectedBetTypeValue)
       }
 
-      if (parsed.odds) this.newBet.odds = parsed.odds
+      if (parsed.odds) this.newBet.odds = normalizeOdds(parsed.odds)
       if (parsed.betAmount != null) this.newBet.betAmount = parsed.betAmount
       if (parsed.betPayout != null) this.newBet.betPayout = parsed.betPayout
       if (parsed.notes) this.newBet.notes = parsed.notes
