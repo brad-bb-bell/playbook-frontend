@@ -192,6 +192,13 @@
 
   <!-- Edit Bet Modal -->
   <BetModal v-model:open="showEditBetModal" title="Modify Bet" @submit="handleEditSubmit">
+    <template #header>
+      <!-- -mb-6 cancels the header's bottom padding (sized for New Bet's Upload
+           Ticket) so the gaps above and below the reel match -->
+      <div class="-mb-6 flex justify-center pt-0.5">
+        <ResultReel v-model="editBet.result" />
+      </div>
+    </template>
     <div class="mb-2 text-center">
       <DropdownMenu>
         <DropdownMenuTrigger class="text-xl">{{ editBet.sport }}</DropdownMenuTrigger>
@@ -334,19 +341,6 @@
       <Textarea id="note" class="w-full" v-model="editBet.notes" />
     </div>
 
-    <div class="mt-2 text-center">
-      <DropdownMenu>
-        <DropdownMenuTrigger>{{ editBet.result }}</DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuItem
-            v-for="result in resultFormOptions"
-            :key="result"
-            @click="this.editBet.result = result.toLowerCase()"
-            >{{ result }}</DropdownMenuItem
-          >
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
     <p v-if="editBetError" class="mt-2 text-center text-sm text-red-500">
       {{ editBetError }}
     </p>
@@ -358,7 +352,9 @@
         <Button type="button" variant="secondary" class="w-full" @click="closeEditBetModal"
           >Cancel</Button
         >
-        <Button type="submit" variant="default" class="w-full">Save</Button>
+        <Button type="submit" class="w-full" :class="resultStyle(editBet.result).button"
+          >Save</Button
+        >
       </div>
     </template>
   </BetModal>
@@ -535,26 +531,23 @@
       <Textarea id="note" class="w-full" v-model="newBet.notes" />
     </div>
 
-    <div class="mt-2 text-center">
-      <DropdownMenu>
-        <DropdownMenuTrigger>{{ modalSelectedResult }}</DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuItem
-            v-for="result in resultFormOptions"
-            :key="result"
-            @click="handleModalResultClick(result)"
-            >{{ result }}</DropdownMenuItem
-          >
-        </DropdownMenuContent>
-      </DropdownMenu>
+    <!-- pb-2 keeps the reel's focus ring inside the scroll area's clip -->
+    <div class="mt-3 flex justify-center pb-2">
+      <ResultReel v-model="newBet.result" />
     </div>
     <p v-if="newBetError" class="mt-2 text-center text-sm text-red-500">
       {{ newBetError }}
     </p>
     <template #footer>
-      <div class="flex w-full justify-end">
-        <Button type="button" variant="secondary" @click="closeNewBetModal">Cancel</Button>
-        <Button type="submit" class="ml-2" variant="default">Save Bet</Button>
+      <!-- two of Modify Bet's three columns plus one gap, so these buttons are
+           the same width as Modify Bet's: 2 * (100% - 2 * 0.5rem) / 3 + 0.5rem -->
+      <div class="mx-auto grid w-[calc((200%_-_0.5rem)/3)] grid-cols-2 gap-2">
+        <Button type="button" variant="secondary" class="w-full" @click="closeNewBetModal"
+          >Cancel</Button
+        >
+        <Button type="submit" class="w-full" :class="resultStyle(newBet.result).button"
+          >Save</Button
+        >
       </div>
     </template>
   </BetModal>
@@ -567,6 +560,8 @@ import downscaleImage from '@/lib/image'
 import { currentNflWeek } from '@/lib/nflWeeks'
 import normalizeOdds from '@/lib/odds'
 import BetModal from '@/components/BetModal.vue'
+import ResultReel from '@/components/ResultReel.vue'
+import resultStyle from '@/lib/results'
 import TeamCombobox from '@/components/TeamCombobox.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -622,6 +617,7 @@ const normalizeLine = (line) => (isMoneylineLine(line) ? 'ML' : String(line ?? '
 export default {
   components: {
     BetModal,
+    ResultReel,
     TeamCombobox,
     Button,
     Card,
@@ -670,9 +666,7 @@ export default {
       modalSeasonOptions: SEASON_OPTIONS,
       modalSelectedBetType: 'Spread',
       modalSelectedBetTypeValue: 'spread',
-      modalSelectedResult: 'Pending',
       resultFilterOptions: ['Pending', 'Win', 'Loss', 'Push', 'All'],
-      resultFormOptions: ['Pending', 'Win', 'Loss', 'Push'],
       selectedBetResult: 'Pending',
       newBet: {
         sport: '',
@@ -794,6 +788,7 @@ export default {
     },
   },
   methods: {
+    resultStyle,
     async deleteBet(id) {
       try {
         await axios.delete(`${API_BASE}/bets/${id}`)
@@ -888,7 +883,6 @@ export default {
         notes: '',
         result: 'pending',
       }
-      this.modalSelectedResult = 'Pending'
       this.newBetError = ''
       this.parseError = ''
     },
@@ -914,10 +908,6 @@ export default {
           console.error('Error updating bet: ', error)
           this.editBetError = error.response?.data?.msg || error.message
         })
-    },
-    handleModalResultClick(result) {
-      this.modalSelectedResult = result
-      this.newBet.result = result.toLowerCase()
     },
     handleModalBetTypeClick(type) {
       Object.keys(this.betTypeLabels).forEach((key) => {
