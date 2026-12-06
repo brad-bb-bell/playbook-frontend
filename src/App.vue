@@ -70,7 +70,7 @@
     </section>
 
     <!-- Chart -->
-    <section class="mx-auto w-4/5 max-w-[800px] py-4">
+    <section class="mx-auto w-full max-w-[800px] py-4 sm:w-4/5">
       <apexchart type="line" :options="chartOptions" :series="chartSeries"></apexchart>
     </section>
 
@@ -720,6 +720,10 @@ export default {
           categories: Array.from({ length: 22 }, (_, i) => `Week ${i + 1}`),
           labels: {
             hideOverlappingLabels: true,
+            // plain week numbers below Tailwind's sm breakpoint so they fit without tilting;
+            // runs on every redraw, so it follows resizes and rotation
+            formatter: (value) =>
+              window.innerWidth < 640 ? String(value).replace(/^Week /, '') : value,
             style: {
               colors: '#FFFFFF',
             },
