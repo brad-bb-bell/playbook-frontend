@@ -9,9 +9,9 @@ import {
 import resultStyle, { RESULTS } from '@/lib/results'
 
 // Read-only view of a saved bet, styled as an admission ticket: the header
-// band takes the result's color, the pick is set large, and the stub below the
-// notches holds the ticket number and the Edit button. The result chip is the
-// one thing changeable from here, since grading a bet is the common edit.
+// band takes the result's color, the pick is set large, and a footer strip holds
+// the Edit button. The result chip is the one thing changeable from here, since
+// grading a bet is the common edit.
 export default {
   components: {
     ChevronDown,
@@ -52,11 +52,6 @@ export default {
       if (length <= 4) return 'text-7xl'
       if (length <= 12) return 'text-5xl'
       return 'text-3xl'
-    },
-    ticketNumber() {
-      return String(this.bet._id ?? '')
-        .slice(-8)
-        .toUpperCase()
     },
     outcome() {
       const { result, betAmount, betPayout } = this.bet
@@ -118,7 +113,7 @@ export default {
       </div>
 
       <!-- Body: the pick, the money, the note -->
-      <div class="notch-bottom flex flex-col gap-4 bg-white px-5 pb-5 pt-4">
+      <div class="flex flex-col gap-4 bg-white px-5 pb-5 pt-4">
         <div v-if="multiLeg" class="flex flex-col">
           <div
             v-for="(leg, index) in legs"
@@ -163,12 +158,8 @@ export default {
         </p>
       </div>
 
-      <!-- Stub -->
-      <div class="notch-top flex items-center gap-3.5 rounded-b-2xl bg-zinc-100 px-5 py-3.5">
-        <div class="flex flex-col leading-tight">
-          <span class="text-xs text-zinc-600">Ticket</span>
-          <span class="text-[15px] font-semibold tracking-wider">{{ ticketNumber }}</span>
-        </div>
+      <!-- Footer -->
+      <div class="flex items-center rounded-b-2xl bg-zinc-100 px-5 py-3.5">
         <button
           type="button"
           class="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full bg-zinc-900 px-4 pb-2 pt-2.5 text-[15px] font-semibold text-white transition hover:bg-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 active:scale-95"
@@ -198,25 +189,3 @@ export default {
     </div>
   </div>
 </template>
-
-<style scoped>
-/* Half-circle notches cut where the body meets the stub. Each half of the
-   element gets its own radial mask so the two cut-outs don't cancel out, and
-   the page behind shows through instead of a painted-on black circle. */
-.notch-bottom {
-  -webkit-mask:
-    radial-gradient(circle at 0 100%, transparent 12px, #000 12.5px) left / 51% 100% no-repeat,
-    radial-gradient(circle at 100% 100%, transparent 12px, #000 12.5px) right / 51% 100% no-repeat;
-  mask:
-    radial-gradient(circle at 0 100%, transparent 12px, #000 12.5px) left / 51% 100% no-repeat,
-    radial-gradient(circle at 100% 100%, transparent 12px, #000 12.5px) right / 51% 100% no-repeat;
-}
-.notch-top {
-  -webkit-mask:
-    radial-gradient(circle at 0 0, transparent 12px, #000 12.5px) left / 51% 100% no-repeat,
-    radial-gradient(circle at 100% 0, transparent 12px, #000 12.5px) right / 51% 100% no-repeat;
-  mask:
-    radial-gradient(circle at 0 0, transparent 12px, #000 12.5px) left / 51% 100% no-repeat,
-    radial-gradient(circle at 100% 0, transparent 12px, #000 12.5px) right / 51% 100% no-repeat;
-}
-</style>
