@@ -58,7 +58,10 @@
 
         <Card class="w-[222px]">
           <CardHeader>
-            <CardTitle>{{ pendingBets.length }} Pending {{ pendingBets.length === 1 ? "Bet" : "Bets" }}</CardTitle>
+            <CardTitle
+              >{{ pendingBets.length }} Pending
+              {{ pendingBets.length === 1 ? 'Bet' : 'Bets' }}</CardTitle
+            >
             <hr class="mx-auto mt-auto w-3/4 border-gray-300" />
           </CardHeader>
           <CardContent>
@@ -121,44 +124,20 @@
                 </CardContent>
               </Card>
             </CarouselItem>
-            <CarouselItem
-              v-for="bet in cardCarousel"
-              :key="bet._id"
-              class="mx-1 h-[250px] cursor-pointer text-center"
-              @click="openEditBetModal(bet)"
-            >
-              <Card class="flex h-[250px] flex-col justify-between">
-                <CardHeader>
-                  <CardTitle>{{ getBetTypeLabel(bet.betType) }}</CardTitle>
-                  <CardDescription>Week {{ bet.week }}</CardDescription>
-                </CardHeader>
-                <CardContent class="flex-grow">
-                  <div v-if="isMultiLegType(bet.betType)">
-                    <div v-for="(team, index) in bet.team" :key="index">
-                      <p>{{ formatLeg(bet, index) }}</p>
-                    </div>
-                    <p class="mt-2">{{ bet.odds }}</p>
-                  </div>
-                  <div v-else>
-                    <div v-for="(team, index) in bet.team" :key="index">
-                      <p>{{ formatLeg(bet, index) }} {{ bet.odds }}</p>
-                    </div>
-                  </div>
-                </CardContent>
-                <CardFooter class="mx-auto mt-auto">
-                  {{
-                    bet.result === 'pending'
-                      ? `Risk: $${bet.betAmount} Payout: $${bet.betPayout}`
-                      : `Status: ${bet.result} ${
-                          bet.result === 'win'
-                            ? '+$' + bet.betPayout
-                            : bet.result === 'push'
-                              ? '+$0'
-                              : '-$' + bet.betAmount
-                        }`
-                  }}
-                </CardFooter>
-              </Card>
+            <CarouselItem v-for="bet in cardCarousel" :key="bet._id" class="mx-1">
+              <button
+                type="button"
+                class="block h-full w-full rounded-2xl text-left transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-[0.98]"
+                :aria-label="`Open ${getBetTypeLabel(bet.betType)} bet: ${bet.team.join(', ')}, ${bet.result}`"
+                @click="openEditBetModal(bet)"
+              >
+                <BetTicket
+                  preview
+                  :bet="bet"
+                  :bet-type-label="getBetTypeLabel(bet.betType)"
+                  :multi-leg="isMultiLegType(bet.betType)"
+                />
+              </button>
             </CarouselItem>
           </CarouselContent>
           <CarouselPrevious />
@@ -589,14 +568,7 @@ import TeamCombobox from '@/components/TeamCombobox.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Carousel,
   CarouselContent,
@@ -646,8 +618,6 @@ export default {
     Button,
     Card,
     CardContent,
-    CardDescription,
-    CardFooter,
     CardHeader,
     CardTitle,
     Carousel,
@@ -1026,15 +996,6 @@ export default {
         opponent: opponents[index] || '',
         line: lines[index] || '',
       }))
-    },
-    formatLeg(bet, index) {
-      const opponent = bet.opponent?.[index]
-      const parts = [bet.team[index], bet.line?.[index]]
-      // '' and XXX are the no-opponent conventions (futures, untracked parlay legs)
-      if (opponent && opponent !== 'XXX') {
-        parts.push('vs.', opponent)
-      }
-      return parts.filter(Boolean).join(' ')
     },
     handleModalSportClick(sport) {
       this.modalSelectedSport = sport
