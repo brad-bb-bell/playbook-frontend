@@ -15,27 +15,8 @@
   <main class="bg-black">
     <h1 class="py-4 text-center font-matemasie text-6xl tracking-wider text-white">Playbook</h1>
 
-    <!-- Same row layout as the stat cards below, so the buttons line up with them -->
-    <section class="mx-auto flex max-w-[500px] justify-center gap-4 py-4">
-      <Button size="lg" variant="default" class="min-w-0 shrink px-2" @click="openNewBetModal"
-        >Enter New Bet</Button
-      >
-      <Button
-        size="lg"
-        variant="secondary"
-        class="min-w-0 shrink px-2"
-        @click="$refs.batchTicketInput.click()"
-        >Upload Tickets</Button
-      >
-      <input
-        ref="batchTicketInput"
-        type="file"
-        accept="image/*"
-        multiple
-        class="hidden"
-        aria-label="Upload ticket screenshots"
-        @change="handleBatchTicketUpload"
-      />
+    <section class="py-4 text-center">
+      <Button size="lg" variant="default" class="" @click="openNewBetModal">Enter New Bet</Button>
     </section>
 
     <section class="py-4 text-center font-anek-devanagari text-xl text-white">
@@ -1253,13 +1234,6 @@ export default {
       }
       if (files.length > 1) this.startBatch(files)
       else this.parseTicketFile(files[0])
-    },
-    // The Upload Tickets button always goes through the review, even for one
-    handleBatchTicketUpload(event) {
-      const input = event.target
-      const files = [...input.files]
-      input.value = ''
-      this.startBatch(files)
     },
     startBatch(files) {
       const images = files.filter((file) => file.type.startsWith('image/'))
