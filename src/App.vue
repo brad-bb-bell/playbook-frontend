@@ -117,12 +117,34 @@
       <div class="mx-auto flex w-full max-w-[800px] px-14 sm:w-4/5 sm:px-0">
         <Carousel class="w-full" :opts="{ align: 'start', loop: 'true' }">
           <CarouselContent class="w-full max-w-[300px]">
-            <CarouselItem v-if="cardCarousel.length === 0" class="mx-1 h-[250px] text-center">
-              <Card class="flex h-[250px] flex-col items-center justify-center">
-                <CardContent>
-                  <p class="text-lg">No bets to be displayed</p>
-                </CardContent>
-              </Card>
+            <!-- Empty state: a blank ticket in the same shape as the bet tickets -->
+            <CarouselItem v-if="cardCarousel.length === 0" class="mx-1">
+              <div class="flex h-full flex-col font-anek-devanagari text-zinc-900">
+                <div
+                  class="flex flex-col gap-2.5 rounded-t-2xl bg-zinc-700 px-5 pb-4 pt-3.5 text-white"
+                >
+                  <div class="flex gap-1.5 text-sm font-semibold tracking-wider">
+                    <span>{{ selectedSport }}</span
+                    ><span aria-hidden="true">·</span><span>{{ selectedSeason }}</span>
+                  </div>
+                  <span class="pt-1 font-bebas text-3xl leading-none">No Bets</span>
+                </div>
+                <div
+                  class="flex min-h-[180px] flex-1 flex-col items-center justify-center gap-1 rounded-b-2xl bg-white px-5 py-6 text-center"
+                >
+                  <p class="m-0 text-lg font-semibold">
+                    No {{ selectedBetResult === 'All' ? '' : selectedBetResult.toLowerCase() }}
+                    bets to show
+                  </p>
+                  <p class="m-0 text-[15px] text-zinc-600">
+                    {{
+                      selectedBetResult === 'All'
+                        ? 'Enter a bet to get started.'
+                        : 'Try another filter above.'
+                    }}
+                  </p>
+                </div>
+              </div>
             </CarouselItem>
             <CarouselItem v-for="bet in cardCarousel" :key="bet._id" class="mx-1">
               <button
