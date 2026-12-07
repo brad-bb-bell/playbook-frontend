@@ -13,7 +13,7 @@ import resultStyle, { RESULTS } from '@/lib/results'
 // the Edit button. The result chip is the one thing changeable from here, since
 // grading a bet is the common edit.
 // With preview (the carousel under the chart), it's a static summary of the same
-// ticket: the chip is plain text, and the footer and Delete/Close links drop away
+// ticket: the chip is plain text, and the note, footer and Delete/Close links drop away
 // since the whole card is the thing to click.
 export default {
   components: {
@@ -168,9 +168,8 @@ export default {
         </div>
 
         <p
-          v-if="bet.notes"
+          v-if="bet.notes && !preview"
           class="m-0 whitespace-pre-line text-[15px] italic text-zinc-700"
-          :class="{ 'line-clamp-2': preview }"
         >
           “{{ bet.notes }}”
         </p>
