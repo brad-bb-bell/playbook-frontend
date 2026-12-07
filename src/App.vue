@@ -15,8 +15,27 @@
   <main class="bg-black">
     <h1 class="py-4 text-center font-matemasie text-6xl tracking-wider text-white">Playbook</h1>
 
-    <section class="py-4 text-center">
-      <Button size="lg" variant="default" class="" @click="openNewBetModal">Enter New Bet</Button>
+    <!-- Same row layout as the stat cards below, so the buttons line up with them -->
+    <section class="mx-auto flex max-w-[500px] justify-center gap-4 py-4">
+      <Button size="lg" variant="default" class="min-w-0 shrink px-2" @click="openNewBetModal"
+        >Enter New Bet</Button
+      >
+      <Button
+        size="lg"
+        variant="secondary"
+        class="min-w-0 shrink px-2"
+        @click="$refs.batchTicketInput.click()"
+        >Upload Tickets</Button
+      >
+      <input
+        ref="batchTicketInput"
+        type="file"
+        accept="image/*"
+        multiple
+        class="hidden"
+        aria-label="Upload ticket screenshots"
+        @change="handleBatchTicketUpload"
+      />
     </section>
 
     <section class="py-4 text-center font-anek-devanagari text-xl text-white">
@@ -382,16 +401,52 @@
     </template>
   </BetModal>
 
-  <!-- New Bet Modal -->
+  <!-- New Bet Modal. With a batch of uploaded tickets it opens on the ticket
+       review instead; Edit flips it to this form, loaded with that ticket. -->
   <BetModal
-    v-model:open="showNewBetModal"
-    title="Enter New Bet"
+    :open="showNewBetModal"
+    :title="isBatchMode ? 'Review Tickets' : 'Enter New Bet'"
+    :description="isBatchMode && !isBatchEditing ? 'Uploaded ticket review' : 'Bet details form'"
+    :show-ticket="isBatchMode && !isBatchEditing"
+    @update:open="!$event && closeNewBetModal()"
     @submit="handleSubmit"
     @dragover.prevent
     @drop.prevent
   >
+    <template #ticket>
+      <TicketReview
+        v-if="isBatchMode"
+        :items="batchItems"
+        :index="batchIndex"
+        :bet="newBetPreview"
+        :bet-type-label="getBetTypeLabel(newBet.betType)"
+        :multi-leg="isMultiLegType(newBet.betType)"
+        :saving="isSavingBatchTicket"
+        :error="newBetError"
+        :duplicate="!!batchDuplicate"
+        @select="selectBatchTicket"
+        @approve="approveBatchTicket"
+        @edit="isBatchEditing = true"
+        @skip="skipBatchTicket"
+        @retry="retryBatchTicket"
+        @update:result="newBet.result = $event"
+        @done="closeNewBetModal"
+        @cancel="closeNewBetModal"
+      />
+    </template>
     <template #header>
-      <div class="text-center">
+      <div v-if="isBatchMode" class="text-center">
+        <p class="text-sm text-muted-foreground">
+          Ticket {{ batchIndex + 1 }} of {{ batchItems.length }}
+        </p>
+        <img
+          v-if="batchItem"
+          :src="batchItem.url"
+          :alt="`Screenshot of ticket ${batchIndex + 1}`"
+          class="mx-auto mt-2 max-h-28 rounded-md object-contain"
+        />
+      </div>
+      <div v-else class="text-center">
         <Button
           type="button"
           variant="secondary"
@@ -410,6 +465,7 @@
           ref="ticketInput"
           type="file"
           accept="image/*"
+          multiple
           class="hidden"
           aria-label="Upload ticket screenshot"
           @change="handleTicketUpload"
@@ -565,10 +621,22 @@
       <!-- two of Modify Bet's three columns plus one gap, so these buttons are
            the same width as Modify Bet's: 2 * (100% - 2 * 0.5rem) / 3 + 0.5rem -->
       <div class="mx-auto grid w-[calc((200%_-_0.5rem)/3)] grid-cols-2 gap-2">
-        <Button type="button" variant="secondary" class="w-full" @click="closeNewBetModal"
+        <Button
+          v-if="isBatchMode"
+          type="button"
+          variant="secondary"
+          class="w-full"
+          @click="isBatchEditing = false"
+          >Back</Button
+        >
+        <Button v-else type="button" variant="secondary" class="w-full" @click="closeNewBetModal"
           >Cancel</Button
         >
-        <Button type="submit" class="w-full" :class="resultStyle(newBet.result).button"
+        <Button
+          type="submit"
+          class="w-full"
+          :class="resultStyle(newBet.result).button"
+          :disabled="isSavingBatchTicket"
           >Save</Button
         >
       </div>
@@ -577,6 +645,7 @@
 </template>
 <script>
 import axios from 'axios'
+import { markRaw } from 'vue'
 
 import { normalizeNflTeam } from '@/lib/teams'
 import downscaleImage from '@/lib/image'
@@ -585,6 +654,7 @@ import normalizeOdds from '@/lib/odds'
 import BetModal from '@/components/BetModal.vue'
 import BetTicket from '@/components/BetTicket.vue'
 import ResultReel from '@/components/ResultReel.vue'
+import TicketReview from '@/components/TicketReview.vue'
 import resultStyle from '@/lib/results'
 import TeamCombobox from '@/components/TeamCombobox.vue'
 import { Button } from '@/components/ui/button'
@@ -631,12 +701,29 @@ const emptyLeg = () => ({ team: '', opponent: '', line: '' })
 const isMoneylineLine = (line) => /^\s*(ML|moneyline|to win)\b/i.test(String(line ?? ''))
 const normalizeLine = (line) => (isMoneylineLine(line) ? 'ML' : String(line ?? '').trim())
 
+// Batch upload: how many screenshots are read at once, and which ticket
+// statuses still need a decision (the rest are saved or skipped)
+const PARSE_CONCURRENCY = 3
+const UNRESOLVED_STATUSES = ['queued', 'parsing', 'ready', 'error']
+let batchTicketId = 0
+const sameEntries = (a, b) => {
+  const left = Array.isArray(a) ? a : [a]
+  const right = Array.isArray(b) ? b : [b]
+  return (
+    left.length === right.length &&
+    left.every(
+      (value, i) => String(value ?? '').toUpperCase() === String(right[i] ?? '').toUpperCase()
+    )
+  )
+}
+
 export default {
   components: {
     BetModal,
     BetTicket,
     ResultReel,
     TeamCombobox,
+    TicketReview,
     Button,
     Card,
     CardContent,
@@ -706,6 +793,14 @@ export default {
       isParsingTicket: false,
       isDraggingTicket: false,
       parseError: '',
+      // Batch upload queue, one entry per screenshot:
+      // { id, file, url, status, parsed, draft, error }
+      batchItems: [],
+      batchIndex: 0,
+      // the ticket the New Bet form currently holds, so its edits can be kept
+      batchFormItemId: null,
+      isBatchEditing: false,
+      isSavingBatchTicket: false,
       newBetError: '',
       editBetError: '',
       amountWon: 0,
@@ -803,6 +898,42 @@ export default {
     },
     pendingBets() {
       return this.allBets.filter((bet) => bet.result === 'pending')
+    },
+    isBatchMode() {
+      return this.batchItems.length > 0
+    },
+    batchItem() {
+      return this.batchItems[this.batchIndex]
+    },
+    // The New Bet form in the stored shape, so it can be shown as a ticket
+    newBetPreview() {
+      const legs = this.newBet.legs || []
+      return {
+        ...this.newBet,
+        team: legs.map((leg) => leg.team),
+        opponent: legs.map((leg) => leg.opponent),
+        line: legs.map((leg) => leg.line),
+        odds: normalizeOdds(this.newBet.odds),
+      }
+    },
+    // A saved bet that matches the ticket under review, to catch a screenshot
+    // that was already entered
+    batchDuplicate() {
+      if (!this.isBatchMode || this.batchItem?.status !== 'ready') return null
+      const bet = this.newBetPreview
+      return this.allBets.find(
+        (saved) =>
+          saved.sport === bet.sport &&
+          String(saved.season) === String(bet.season) &&
+          String(saved.week ?? '') === String(bet.week ?? '') &&
+          saved.betType === bet.betType &&
+          Number(saved.betAmount) === Number(bet.betAmount) &&
+          sameEntries(
+            saved.team,
+            bet.team.map((team) => normalizeNflTeam(team) || team)
+          ) &&
+          sameEntries(saved.line, bet.line)
+      )
     },
     totalAtRisk() {
       return this.pendingBets.reduce((sum, bet) => sum + bet.betAmount, 0)
@@ -943,6 +1074,10 @@ export default {
       this.parseError = ''
     },
     handleSubmit() {
+      if (this.isBatchMode) {
+        this.approveBatchTicket()
+        return
+      }
       this.newBetError = ''
       this.submitNewBet()
         .then(() => {
@@ -1035,6 +1170,24 @@ export default {
       this.parseError = ''
     },
     closeNewBetModal() {
+      if (this.isBatchMode) {
+        const left = this.batchItems.filter((item) =>
+          UNRESOLVED_STATUSES.includes(item.status)
+        ).length
+        if (
+          left &&
+          // eslint-disable-next-line no-alert
+          !window.confirm(`Discard ${left} unsaved ${left === 1 ? 'ticket' : 'tickets'}?`)
+        ) {
+          return
+        }
+        // clear once the closing animation is done, so the dialog doesn't flip
+        // to the empty form while it fades out
+        const { batchItems } = this
+        setTimeout(() => {
+          if (this.batchItems === batchItems) this.endBatch()
+        }, 200)
+      }
       this.showNewBetModal = false
     },
     handleSportClick(sport) {
@@ -1082,21 +1235,190 @@ export default {
     getBetTypeLabel(betType) {
       return this.betTypeLabels[betType] || betType
     },
+    // One screenshot fills in the form; several start the batch review
     handleTicketUpload(event) {
       const input = event.target
-      const file = input.files[0]
+      const files = [...input.files]
       input.value = '' // allow re-selecting the same file
-      this.parseTicketFile(file)
+      if (files.length > 1) this.startBatch(files)
+      else this.parseTicketFile(files[0])
     },
     handleTicketDrop(event) {
       this.isDraggingTicket = false
       if (this.isParsingTicket) return
-      const file = [...event.dataTransfer.files].find((f) => f.type.startsWith('image/'))
-      if (!file) {
+      const files = [...event.dataTransfer.files].filter((f) => f.type.startsWith('image/'))
+      if (!files.length) {
         this.parseError = 'Drop an image file of the ticket'
         return
       }
-      this.parseTicketFile(file)
+      if (files.length > 1) this.startBatch(files)
+      else this.parseTicketFile(files[0])
+    },
+    // The Upload Tickets button always goes through the review, even for one
+    handleBatchTicketUpload(event) {
+      const input = event.target
+      const files = [...input.files]
+      input.value = ''
+      this.startBatch(files)
+    },
+    startBatch(files) {
+      const images = files.filter((file) => file.type.startsWith('image/'))
+      if (!images.length) return
+      this.endBatch()
+      this.batchItems = images.map((file) => {
+        batchTicketId += 1
+        return {
+          id: batchTicketId,
+          file: markRaw(file),
+          url: URL.createObjectURL(file),
+          status: 'queued',
+          parsed: null,
+          draft: null,
+          error: '',
+        }
+      })
+      this.batchIndex = 0
+      this.newBetError = ''
+      this.parseError = ''
+      this.showNewBetModal = true
+      this.pumpBatchQueue()
+    },
+    endBatch() {
+      this.batchItems.forEach((item) => URL.revokeObjectURL(item.url))
+      this.batchItems = []
+      this.batchIndex = 0
+      this.batchFormItemId = null
+      this.isBatchEditing = false
+      this.resetNewBetForm()
+    },
+    // Starts reading queued screenshots, a few at a time
+    pumpBatchQueue() {
+      const reading = this.batchItems.filter((item) => item.status === 'parsing').length
+      this.batchItems
+        .filter((item) => item.status === 'queued')
+        .slice(0, Math.max(0, PARSE_CONCURRENCY - reading))
+        .forEach((item) => this.parseBatchTicket(item.id))
+    },
+    async parseBatchTicket(id) {
+      // the reactive entry, so status changes show up in the review; looked up
+      // again after the request since the batch may be closed or replaced by then
+      const entry = () => this.batchItems.find((item) => item.id === id)
+      const { file } = entry()
+      entry().status = 'parsing'
+      let update
+      try {
+        const blob = await downscaleImage(file)
+        const formData = new FormData()
+        formData.append('image', blob, 'ticket.jpg')
+        const response = await axios.post(`${API_BASE}/bets/parse-ticket`, formData)
+        update = { status: 'ready', parsed: response.data.parsed }
+      } catch (error) {
+        console.error('Error parsing ticket: ', error)
+        const message =
+          error.response?.status === 429
+            ? 'Too many tickets read in a short time. Wait a few minutes and retry, or enter it manually.'
+            : error.response?.data?.msg || 'Could not read the ticket. Retry, or enter it manually.'
+        update = { status: 'error', error: message }
+      }
+      const item = entry()
+      if (!item) return
+      Object.assign(item, update)
+      if (this.batchItem?.id === id && this.batchFormItemId !== id) {
+        this.loadBatchTicketIntoForm(item)
+      }
+      this.pumpBatchQueue()
+    },
+    // Puts a ticket in the New Bet form: the edits made to it earlier if any,
+    // otherwise what was read off the screenshot (a blank form if it failed)
+    loadBatchTicketIntoForm(item) {
+      this.newBetError = ''
+      if (item.status !== 'ready' && item.status !== 'error') {
+        this.batchFormItemId = null
+        return
+      }
+      if (item.draft) {
+        this.restoreNewBet(item.draft)
+      } else {
+        this.resetNewBetForm()
+        if (item.parsed) this.applyParsedBet(item.parsed)
+      }
+      this.batchFormItemId = item.id
+    },
+    restoreNewBet(draft) {
+      this.newBet = JSON.parse(JSON.stringify(draft))
+      this.modalSelectedSport = draft.sport
+      this.modalSelectedSeason = draft.season
+      this.modalSelectedBetTypeValue = draft.betType
+      this.modalSelectedBetType = this.getBetTypeLabel(draft.betType)
+    },
+    // Switches tickets, keeping any edits made to the one being left
+    showBatchTicket(index) {
+      const current = this.batchItem
+      if (
+        current &&
+        this.batchFormItemId === current.id &&
+        UNRESOLVED_STATUSES.includes(current.status)
+      ) {
+        current.draft = JSON.parse(JSON.stringify(this.newBet))
+      }
+      this.batchIndex = index
+      this.isBatchEditing = false
+      this.loadBatchTicketIntoForm(this.batchItems[index])
+    },
+    selectBatchTicket(index) {
+      const item = this.batchItems[index]
+      if (!item || item.status === 'saved') return
+      // a skipped ticket comes back into the queue when tapped
+      if (item.status === 'skipped') item.status = item.parsed ? 'ready' : 'error'
+      this.showBatchTicket(index)
+    },
+    // Moves to the next ticket that still needs a decision; when none are left
+    // the review shows its summary
+    nextBatchTicket() {
+      const count = this.batchItems.length
+      for (let step = 1; step <= count; step += 1) {
+        const index = (this.batchIndex + step) % count
+        if (UNRESOLVED_STATUSES.includes(this.batchItems[index].status)) {
+          this.showBatchTicket(index)
+          return
+        }
+      }
+      this.isBatchEditing = false
+      this.batchFormItemId = null
+    },
+    async approveBatchTicket() {
+      const item = this.batchItem
+      if (!item || this.isSavingBatchTicket) return
+      this.newBetError = ''
+      this.isSavingBatchTicket = true
+      try {
+        await this.submitNewBet()
+        item.status = 'saved'
+        item.draft = null
+        this.nextBatchTicket()
+      } catch (error) {
+        console.error('Error submitting new bet: ', error)
+        this.newBetError = error.response?.data?.msg || error.message
+        // a ticket that won't save needs fixing, so open it in the form
+        this.isBatchEditing = true
+      } finally {
+        this.isSavingBatchTicket = false
+      }
+    },
+    skipBatchTicket() {
+      const item = this.batchItem
+      if (!item || this.isSavingBatchTicket) return
+      if (this.batchFormItemId === item.id) item.draft = JSON.parse(JSON.stringify(this.newBet))
+      item.status = 'skipped'
+      this.batchFormItemId = null
+      this.nextBatchTicket()
+    },
+    retryBatchTicket() {
+      const item = this.batchItem
+      if (!item) return
+      Object.assign(item, { status: 'queued', error: '', draft: null, parsed: null })
+      this.batchFormItemId = null
+      this.pumpBatchQueue()
     },
     async parseTicketFile(file) {
       if (!file) return

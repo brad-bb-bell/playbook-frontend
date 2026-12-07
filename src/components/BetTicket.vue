@@ -15,6 +15,9 @@ import resultStyle, { RESULTS } from '@/lib/results'
 // With preview (the carousel under the chart), it's a static summary of the same
 // ticket: the chip is plain text, and the note, footer and Delete/Close links drop away
 // since the whole card is the thing to click.
+// The footer slot swaps out the Edit button so the batch ticket review can put its
+// own actions on the same card; a caller that fills it handles Delete/Close itself,
+// so those links drop away too.
 export default {
   components: {
     ChevronDown,
@@ -176,19 +179,21 @@ export default {
       </div>
 
       <!-- Footer -->
-      <div v-if="!preview" class="flex items-center rounded-b-2xl bg-zinc-100 px-5 py-3.5">
-        <button
-          type="button"
-          class="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full bg-zinc-900 px-4 pb-2 pt-2.5 text-[15px] font-semibold text-white transition hover:bg-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 active:scale-95"
-          @click="$emit('edit')"
-        >
-          <Pencil aria-hidden="true" class="-mt-0.5 h-4 w-4" :stroke-width="2.4" />
-          Edit
-        </button>
+      <div v-if="!preview" class="flex items-center gap-2 rounded-b-2xl bg-zinc-100 px-5 py-3.5">
+        <slot name="footer">
+          <button
+            type="button"
+            class="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full bg-zinc-900 px-4 pb-2 pt-2.5 text-[15px] font-semibold text-white transition hover:bg-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2 active:scale-95"
+            @click="$emit('edit')"
+          >
+            <Pencil aria-hidden="true" class="-mt-0.5 h-4 w-4" :stroke-width="2.4" />
+            Edit
+          </button>
+        </slot>
       </div>
     </div>
 
-    <div v-if="!preview" class="flex gap-7 text-base">
+    <div v-if="!preview && !$slots.footer" class="flex gap-7 text-base">
       <button
         type="button"
         class="px-1 py-3 text-red-400 hover:text-red-300"
