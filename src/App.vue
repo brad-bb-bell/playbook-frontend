@@ -190,8 +190,30 @@
     </section>
   </main>
 
-  <!-- Edit Bet Modal -->
-  <BetModal v-model:open="showEditBetModal" title="Modify Bet" @submit="handleEditSubmit">
+  <!-- Edit Bet Modal: opens on the read-only ticket; Edit flips it to the form -->
+  <BetModal
+    v-model:open="showEditBetModal"
+    title="Modify Bet"
+    :description="isEditingBet ? 'Bet details form' : 'Bet ticket'"
+    :show-ticket="!isEditingBet"
+    @submit="handleEditSubmit"
+  >
+    <template #ticket>
+      <BetTicket
+        v-if="ticketBet._id"
+        :bet="ticketBet"
+        :bet-type-label="getBetTypeLabel(ticketBet.betType)"
+        :multi-leg="isMultiLegType(ticketBet.betType)"
+        :saving="isSavingResult"
+        @update:result="updateTicketResult"
+        @edit="startEditingBet"
+        @delete="deleteBet(ticketBet._id)"
+        @close="closeEditBetModal"
+      />
+      <p v-if="editBetError" class="mt-1 text-center text-sm text-red-400">
+        {{ editBetError }}
+      </p>
+    </template>
     <template #header>
       <!-- -mb-6 cancels the header's bottom padding (sized for New Bet's Upload
            Ticket) so the gaps above and below the reel match -->
@@ -349,7 +371,7 @@
         <Button type="button" variant="destructive" class="w-full" @click="deleteBet(editBet._id)"
           >Delete</Button
         >
-        <Button type="button" variant="secondary" class="w-full" @click="closeEditBetModal"
+        <Button type="button" variant="secondary" class="w-full" @click="cancelEditingBet"
           >Cancel</Button
         >
         <Button type="submit" class="w-full" :class="resultStyle(editBet.result).button"
@@ -560,6 +582,7 @@ import downscaleImage from '@/lib/image'
 import { currentNflWeek } from '@/lib/nflWeeks'
 import normalizeOdds from '@/lib/odds'
 import BetModal from '@/components/BetModal.vue'
+import BetTicket from '@/components/BetTicket.vue'
 import ResultReel from '@/components/ResultReel.vue'
 import resultStyle from '@/lib/results'
 import TeamCombobox from '@/components/TeamCombobox.vue'
@@ -617,6 +640,7 @@ const normalizeLine = (line) => (isMoneylineLine(line) ? 'ML' : String(line ?? '
 export default {
   components: {
     BetModal,
+    BetTicket,
     ResultReel,
     TeamCombobox,
     Button,
@@ -683,6 +707,8 @@ export default {
       editBet: {},
       showNewBetModal: false,
       showEditBetModal: false,
+      isEditingBet: false,
+      isSavingResult: false,
       statsByType: [],
       allTimeStatsByType: [],
       isParsingTicket: false,
@@ -777,6 +803,12 @@ export default {
         { title: 'All Time By Bet Type', stats: this.allTimeStatsByType },
       ].filter((row) => row.stats.length)
     },
+    // The saved bet behind the ticket, so it reflects edits once they're stored.
+    // Falls back to the copy taken on open so a just-deleted bet's ticket can
+    // fade out with the dialog instead of blanking.
+    ticketBet() {
+      return this.allBets.find((bet) => bet._id === this.editBet._id) || this.editBet
+    },
     pendingBets() {
       return this.allBets.filter((bet) => bet.result === 'pending')
     },
@@ -804,19 +836,51 @@ export default {
     },
     openEditBetModal(bet) {
       this.showEditBetModal = true
+      this.isEditingBet = false
       this.editBetError = ''
       this.editBet = { ...bet, legs: this.betToLegs(bet) }
+    },
+    // Fresh form copy each time, so a cancelled edit leaves nothing behind
+    startEditingBet() {
+      this.editBet = { ...this.ticketBet, legs: this.betToLegs(this.ticketBet) }
+      this.editBetError = ''
+      this.isEditingBet = true
+    },
+    cancelEditingBet() {
+      this.editBetError = ''
+      this.isEditingBet = false
+    },
+    // Grading a bet from the ticket saves right away; there's no Save button there.
+    // The API takes partial PATCHes, so only the result is sent.
+    async updateTicketResult(result) {
+      const bet = this.ticketBet
+      if (bet.result === result || this.isSavingResult) return
+      this.editBetError = ''
+      this.isSavingResult = true
+      try {
+        const response = await axios.patch(`${API_BASE}/bets/${bet._id}`, { result })
+        const betIndex = this.allBets.findIndex((saved) => saved._id === bet._id)
+        if (betIndex !== -1) {
+          this.allBets[betIndex] = response.data.bet
+          this.filterAndUpdateBets()
+        }
+      } catch (error) {
+        console.error('Error updating bet result: ', error)
+        this.editBetError = error.response?.data?.msg || error.message
+      } finally {
+        this.isSavingResult = false
+      }
     },
     handleResultClick(result) {
       this.selectedBetResult = result
       this.filterAndUpdateBets()
     },
-    async submitEditBet() {
-      const betToSubmit = this.prepareBetForSubmit(this.editBet)
+    async submitEditBet(bet = this.editBet) {
+      const betToSubmit = this.prepareBetForSubmit(bet)
 
-      const response = await axios.patch(`${API_BASE}/bets/${this.editBet._id}`, betToSubmit)
+      const response = await axios.patch(`${API_BASE}/bets/${bet._id}`, betToSubmit)
       // Find the index of the bet to update in allBets
-      const betIndex = this.allBets.findIndex((bet) => bet._id === this.editBet._id)
+      const betIndex = this.allBets.findIndex((saved) => saved._id === bet._id)
 
       if (betIndex !== -1) {
         // Update the bet in the allBets array
@@ -902,7 +966,8 @@ export default {
       this.editBetError = ''
       this.submitEditBet()
         .then(() => {
-          this.closeEditBetModal()
+          // back to the ticket, now showing the saved changes
+          this.isEditingBet = false
         })
         .catch((error) => {
           console.error('Error updating bet: ', error)
