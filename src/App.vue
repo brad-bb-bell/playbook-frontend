@@ -1299,6 +1299,9 @@ export default {
       Object.assign(item, update)
       if (this.batchItem?.id === id && this.batchFormItemId !== id) {
         this.loadBatchTicketIntoForm(item)
+      } else if (this.batchFormItemId != null) {
+        // this ticket's games may fill opponents on the one being reviewed
+        this.fillKnownOpponents()
       }
       this.pumpBatchQueue()
     },
@@ -1438,6 +1441,48 @@ export default {
       if (parsed.betAmount != null) this.newBet.betAmount = parsed.betAmount
       if (parsed.betPayout != null) this.newBet.betPayout = parsed.betPayout
       if (parsed.notes) this.newBet.notes = parsed.notes
+      this.fillKnownOpponents()
+    },
+    // team -> opponent for the NFL games already known in one week, from saved
+    // bets and the batch's tickets (with their edits, if any). A team plays
+    // once a week, so any bet on a game gives both sides their opponent.
+    knownOpponents(season, week) {
+      const opponents = new Map()
+      const addMatchups = (bet) => {
+        if (
+          bet?.sport !== 'NFL' ||
+          String(bet.season) !== String(season) ||
+          String(bet.week) !== String(week)
+        ) {
+          return
+        }
+        const teams = bet.legs ? bet.legs.map((leg) => leg.team) : [].concat(bet.team)
+        const rivals = bet.legs ? bet.legs.map((leg) => leg.opponent) : [].concat(bet.opponent)
+        teams.forEach((raw, index) => {
+          const team = normalizeNflTeam(raw)
+          const opponent = normalizeNflTeam(rivals[index])
+          if (team && opponent) {
+            opponents.set(team, opponent)
+            opponents.set(opponent, team)
+          }
+        })
+      }
+      this.allBets.forEach(addMatchups)
+      this.batchItems.forEach((item) => addMatchups(item.draft || item.parsed))
+      return opponents
+    },
+    // Fills the New Bet form's blank opponents from games already known that
+    // week. Backs up the backend's ESPN schedule lookup, which leaves them
+    // blank when ESPN can't be reached.
+    fillKnownOpponents() {
+      const { sport, season, week, betType, legs } = this.newBet
+      if (sport !== 'NFL' || betType === 'future' || !week) return
+      const known = this.knownOpponents(season, week)
+      const fillable = (leg) => !leg.opponent && known.has(normalizeNflTeam(leg.team))
+      if (!legs.some(fillable)) return
+      this.newBet.legs = legs.map((leg) =>
+        fillable(leg) ? { ...leg, opponent: known.get(normalizeNflTeam(leg.team)) } : leg
+      )
     },
     // Bucket for the by-type stats. Some older bets were saved as "spread" even
     // though every leg is a moneyline; count those as Moneyline (one leg) or
