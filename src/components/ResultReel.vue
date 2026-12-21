@@ -37,9 +37,6 @@ export default {
     textColor(result) {
       return resultStyle(result).text
     },
-    lightColor(result) {
-      return resultStyle(result).light
-    },
     async spin(from, to) {
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       if (reduceMotion || from === to) {
@@ -84,11 +81,6 @@ export default {
       <span class="sr-only">Result: {{ modelValue }}. Change result</span>
       <span
         aria-hidden="true"
-        class="h-2 w-2 rounded-full transition-colors duration-300"
-        :class="lightColor(modelValue)"
-      />
-      <span
-        aria-hidden="true"
         class="reel-window relative h-10 w-32 overflow-hidden rounded-md bg-gradient-to-b from-zinc-300 via-white to-zinc-300 ring-1 ring-zinc-300"
       >
         <span
@@ -122,11 +114,6 @@ export default {
           class="absolute right-0 top-1/2 -translate-y-1/2 border-y-[5px] border-r-[6px] border-y-transparent border-r-primary"
         />
       </span>
-      <span
-        aria-hidden="true"
-        class="h-2 w-2 rounded-full transition-colors duration-300"
-        :class="lightColor(modelValue)"
-      />
     </DropdownMenuTrigger>
     <DropdownMenuContent align="center">
       <DropdownMenuItem
@@ -136,7 +123,6 @@ export default {
         :class="textColor(result)"
         @click="$emit('update:modelValue', result)"
       >
-        <span class="h-2 w-2 rounded-full" :class="lightColor(result)" />
         {{ result }}
       </DropdownMenuItem>
     </DropdownMenuContent>

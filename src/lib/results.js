@@ -5,25 +5,21 @@
 const RESULT_STYLES = {
   pending: {
     text: 'text-amber-600',
-    light: 'bg-amber-400',
     button: 'bg-amber-600 text-white hover:bg-amber-600/90',
     band: 'bg-amber-700',
   },
   win: {
     text: 'text-green-600',
-    light: 'bg-green-400',
     button: 'bg-green-600 text-white hover:bg-green-600/90',
     band: 'bg-green-700',
   },
   loss: {
     text: 'text-red-600',
-    light: 'bg-red-500',
     button: 'bg-red-600 text-white hover:bg-red-600/90',
     band: 'bg-red-700',
   },
   push: {
     text: 'text-slate-500',
-    light: 'bg-slate-300',
     button: 'bg-slate-500 text-white hover:bg-slate-500/90',
     band: 'bg-slate-600',
   },

@@ -97,7 +97,6 @@ export default {
             v-if="preview"
             class="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full border border-white/50 bg-white/20 px-3.5 pb-1.5 pt-2 text-sm font-bold uppercase tracking-widest"
           >
-            <span aria-hidden="true" class="-mt-0.5 h-2 w-2 rounded-full bg-white" />
             {{ bet.result }}
           </span>
           <DropdownMenu v-else>
@@ -106,7 +105,6 @@ export default {
               class="inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full border border-white/50 bg-white/20 px-3.5 pb-1.5 pt-2 text-sm font-bold uppercase tracking-widest transition hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-60"
             >
               <span class="sr-only">Result: {{ bet.result }}. Change result</span>
-              <span aria-hidden="true" class="-mt-0.5 h-2 w-2 rounded-full bg-white" />
               <span aria-hidden="true">{{ saving ? 'Saving' : bet.result }}</span>
               <ChevronDown aria-hidden="true" class="-mt-0.5 h-3.5 w-3.5" :stroke-width="3" />
             </DropdownMenuTrigger>
@@ -118,7 +116,6 @@ export default {
                 :class="resultStyle(result).text"
                 @click="$emit('update:result', result)"
               >
-                <span class="h-2 w-2 rounded-full" :class="resultStyle(result).light" />
                 {{ result }}
               </DropdownMenuItem>
             </DropdownMenuContent>
